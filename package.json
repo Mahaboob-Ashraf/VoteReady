@@ -1,0 +1,53 @@
+{
+  "name": "voteready",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "postinstall": "prisma generate",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "privacy:verify": "node scripts/verify-privacy.mjs",
+    "test:e2e": "start-server-and-test dev http://127.0.0.1:3000 e2e:run",
+    "e2e:run": "playwright test",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "db:seed": "prisma db seed",
+    "db:verify": "tsx --env-file=.env scripts/verify-database.ts"
+  },
+  "dependencies": {
+    "@google/genai": "2.19.0",
+    "@prisma/client": "6.12.0",
+    "lucide-react": "1.35.0",
+    "next": "16.3.3",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "server-only": "0.0.1",
+    "zod": "4.4.3"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.62.1",
+    "@tailwindcss/postcss": "4.3.3",
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "eslint": "^9.39.0",
+    "eslint-config-next": "16.3.3",
+    "postcss": "^8.5.0",
+    "prisma": "6.12.0",
+    "start-server-and-test": "3.0.12",
+    "tailwindcss": "4.3.3",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0",
+    "vitest": "4.1.11"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  }
+}

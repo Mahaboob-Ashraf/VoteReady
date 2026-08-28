@@ -1,0 +1,241 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum MemberSIRState {
+  READY
+  CURRENT_ROLL_FOUND
+  CURRENT_ROLL_NOT_FOUND
+  LEGACY_MAPPING_REQUIRED
+  LEGACY_MAPPING_IN_PROGRESS
+  NOTICE_ISSUED
+  HEARING_SCHEDULED
+  WAITING_FOR_VERIFICATION
+  ACTION_REQUIRED
+  UNKNOWN
+}
+
+enum NoticeSourceStatus {
+  ISSUED
+  UNRESOLVED
+}
+
+enum ActionItemType {
+  ATTEND_HEARING
+  FIND_LEGACY_RECORD
+  VERIFY_RECORD
+  CONTACT_ELECTION_OFFICIAL
+  OTHER
+}
+
+enum ActionUrgency {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum ActionStatus {
+  OPEN
+  IN_PROGRESS
+  COMPLETE
+}
+
+enum LegacyMatchSessionStatus {
+  REVIEWING
+  CONFIRMED
+  FAILED
+}
+
+enum LegacyExtractionMethod {
+  GEMINI
+  DEMO_FALLBACK
+}
+
+enum NoticeExtractionMethod {
+  GEMINI
+  DEMO_FALLBACK
+}
+
+enum NoticeReasonCategory {
+  LEGACY_MAPPING_UNRESOLVED
+  DEMOGRAPHIC_DETAIL_MISMATCH
+  RELATIONSHIP_DETAIL_MISMATCH
+  OTHER_REQUIRES_CLARIFICATION
+}
+
+enum NoticeClarificationSource {
+  MOCK_SIR_PROVIDER
+}
+
+enum HearingPreparationStatus {
+  NOT_READY
+  READY
+}
+
+enum HearingPreparationSource {
+  MOCK_SIR_PROVIDER
+}
+
+model Household {
+  id        String            @id @default(cuid())
+  name      String
+  createdAt DateTime          @default(now())
+  members   HouseholdMember[]
+}
+
+model HouseholdMember {
+  id                    String         @id @default(cuid())
+  householdId           String
+  displayName           String
+  relationship          String
+  age                   Int
+  syntheticEpic         String         @unique
+  state                 String
+  assemblyConstituency  String
+  partNumber            String
+  pollingStation        String
+  sirState              MemberSIRState @default(UNKNOWN)
+  createdAt             DateTime       @default(now())
+  household             Household      @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  notices               Notice[]
+  actionItems           ActionItem[]
+  legacyMatchSessions   LegacyMatchSession[]
+
+  @@index([householdId])
+}
+
+model LegacyElectoralRecord {
+  id                       String               @id @default(cuid())
+  syntheticLegacyId        String               @unique
+  displayNameEnglish       String
+  displayNameNative        String?
+  relativeNameEnglish      String?
+  relativeNameNative       String?
+  relationType             String?
+  ageAtRoll                Int?
+  locality                 String
+  assemblyConstituency     String?
+  partNumber               String?
+  houseNumber              String?
+  rollYear                 Int
+  createdAt                DateTime             @default(now())
+  selectedInMatchSessions  LegacyMatchSession[] @relation("SelectedLegacyRecord")
+
+  @@index([rollYear, locality])
+}
+
+model LegacyMatchSession {
+  id                       String                   @id @default(cuid())
+  memberId                 String
+  extractedNameNative      String?
+  extractedNameEnglish     String?
+  extractedRelativeNative  String?
+  extractedRelativeEnglish String?
+  extractedRelationType    String?
+  extractedAge             Int?
+  extractedHouseNumber     String?
+  extractedLocality        String?
+  otherUsefulText          Json
+  transliterationVariants  Json
+  extractionMethod         LegacyExtractionMethod
+  status                   LegacyMatchSessionStatus @default(REVIEWING)
+  selectedLegacyRecordId   String?
+  createdAt                DateTime                 @default(now())
+  updatedAt                DateTime                 @updatedAt
+  member                   HouseholdMember          @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  selectedLegacyRecord     LegacyElectoralRecord?   @relation("SelectedLegacyRecord", fields: [selectedLegacyRecordId], references: [id], onDelete: SetNull)
+
+  @@index([memberId, createdAt])
+  @@index([selectedLegacyRecordId])
+}
+
+model Notice {
+  id                       String             @id @default(cuid())
+  memberId                 String
+  syntheticNoticeReference String             @unique
+  hearingDate              DateTime?
+  hearingTime              String?
+  hearingVenue             String?
+  reason                   String?
+  sourceStatus             NoticeSourceStatus
+  createdAt                DateTime           @default(now())
+  member                   HouseholdMember    @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  extractionSessions       NoticeExtractionSession[]
+  clarification            NoticeClarification?
+  preparationItems         HearingPreparationItem[]
+
+  @@index([memberId])
+}
+
+model NoticeExtractionSession {
+  id                       String                 @id @default(cuid())
+  noticeId                 String
+  noticeReference          String?
+  electorName              String?
+  hearingDate              String?
+  hearingTime              String?
+  hearingVenue             String?
+  reasonText               String?
+  requestedEvidenceText    Json
+  constituencyText         String?
+  partText                 String?
+  issuingAuthorityText     String?
+  otherVisibleText         Json
+  extractionMethod         NoticeExtractionMethod
+  createdAt                DateTime               @default(now())
+  notice                   Notice                 @relation(fields: [noticeId], references: [id], onDelete: Cascade)
+
+  @@index([noticeId, createdAt])
+}
+
+model NoticeClarification {
+  id                       String                    @id @default(cuid())
+  noticeId                 String                    @unique
+  reasonCategory           NoticeReasonCategory
+  reasonText               String
+  hearingTime              String?
+  hearingVenue             String?
+  source                   NoticeClarificationSource @default(MOCK_SIR_PROVIDER)
+  createdAt                DateTime                  @default(now())
+  updatedAt                DateTime                  @updatedAt
+  notice                   Notice                    @relation(fields: [noticeId], references: [id], onDelete: Cascade)
+}
+
+model HearingPreparationItem {
+  id                       String                   @id @default(cuid())
+  noticeId                 String
+  itemKey                   String
+  title                     String
+  description               String
+  status                    HearingPreparationStatus @default(NOT_READY)
+  source                    HearingPreparationSource @default(MOCK_SIR_PROVIDER)
+  sortOrder                 Int
+  createdAt                 DateTime                 @default(now())
+  updatedAt                 DateTime                 @updatedAt
+  notice                    Notice                   @relation(fields: [noticeId], references: [id], onDelete: Cascade)
+
+  @@unique([noticeId, itemKey])
+  @@index([noticeId, sortOrder])
+}
+
+model ActionItem {
+  id          String         @id @default(cuid())
+  memberId    String
+  type        ActionItemType
+  title       String
+  description String
+  urgency     ActionUrgency
+  status      ActionStatus   @default(OPEN)
+  dueDate     DateTime?
+  createdAt   DateTime       @default(now())
+  member      HouseholdMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([memberId])
+  @@index([status, urgency])
+}
