@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "VoteReady — Is your family vote-ready?",
+  title: "VoteReady",
   description:
     "A synthetic-data household guide for old-record matching, SIR notices, and hearing preparation.",
 };
